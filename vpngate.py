@@ -235,7 +235,7 @@ def to_sstp_nodes(rows):
             host = f"{host}.opengw.net"
         nodes.append({"host": host, "port": port, "ip": r["ip"], "country": r["country_long"], "country_code": r["country_short"],
                       "ping_ms": r.get("ping_ms"), "server_bps": r.get("server_bps"),
-                      "active_sessions": r.get("active_sessions"), "score": r.get("score")})
+                      "active_sessions": r.get("active_sessions"), "score": r.get("score"), "config_b64": r.get("config_b64","")})
     return nodes
 
 def dedupe(nodes):
@@ -510,6 +510,31 @@ def build_nodes_text(data, edge_entries):
             lines.append(f"{entry}#{zh}-机房-{i:02d}$sstp://vpn:vpn@{n['host']}:{n['port']}")
     return "\n".join(lines) + "\n"
 
+def build_home_text(data):
+    lines = []
+    for grp in data["countries"].values():
+        code = str(grp.get("code") or "").upper()
+        nodes = sorted(grp.get("nodes") or [], key=lambda n: (n.get("quality") or 0), reverse=True)[:3]
+        for n in nodes:
+            if not n.get("config_b64"):
+                continue
+            try:
+                cfg = base64.b64decode(n["config_b64"]).decode("utf-8", "replace")
+            except Exception:
+                continue
+            parts = {}
+            for tag in ("ca", "cert", "key"):
+                m = re.search(rf"<{tag}>(.*?)</{tag}>", cfg, re.S | re.I)
+                body = m.group(1) if m else ""
+                body = re.sub(r"-----BEGIN [^-]+-----", "", body)
+                body = re.sub(r"-----END [^-]+-----", "", body)
+                parts[tag] = re.sub(r"\s+", "", body)
+            if not all(parts.values()):
+                continue
+            lines.append(f"vpngate {code}#{n['ip']}:{n['port']}#<ca>{parts['ca']}</ca>#<cert>{parts['cert']}</cert>#<key>{parts['key']}</key>")
+    return "\n".join(lines) + "\n"
+
+
 def write_outputs(data, edge_entries=None):
     os.makedirs(PUBLIC_DIR, exist_ok=True)
     data_path = os.path.join(PUBLIC_DIR, "data.json")
@@ -530,6 +555,10 @@ def write_outputs(data, edge_entries=None):
     nodes_path = os.path.join(PUBLIC_DIR, "nodes.txt")
     with open(nodes_path, "w", encoding="utf-8") as f:
         f.write(build_nodes_text(data, edge_entries))
+
+    home_path = os.path.join(PUBLIC_DIR, "home.txt")
+    with open(home_path, "w", encoding="utf-8") as f:
+        f.write(build_home_text(data))
 
     return data_path, html_path, nodes_path
 
