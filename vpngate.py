@@ -514,6 +514,8 @@ def build_home_text(data):
     lines = []
     for grp in data["countries"].values():
         code = str(grp.get("code") or "").upper()
+        if code not in ("JP", "KR"):
+            continue
         nodes = sorted(grp.get("nodes") or [], key=lambda n: (n.get("quality") or 0), reverse=True)[:3]
         for n in nodes:
             if not n.get("config_b64"):
