@@ -78,11 +78,11 @@ jobs:
         with:
           path: 'public'
 
-deploy:
-  needs: check
-  runs-on: ubuntu-latest
-  environment: github-pages
-  steps:
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
